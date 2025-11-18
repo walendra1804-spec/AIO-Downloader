@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Downloader - AIO</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0f0f0f; color: white; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1 { color: #ff0000; margin-bottom: 20px; }
+        .video-info { background: #1a1a1a; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        .video-info h2 { color: #fff; margin-bottom: 10px; }
+        .video-info p { color: #aaa; word-break: break-all; }
+        .format-list { margin-top: 20px; }
+        .format-item { 
+            background: #2a2a2a; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 8px;
+            display: flex; 
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.3s;
+        }
+        .format-item:hover { background: #3a3a3a; }
+        .format-info { flex: 1; }
+        .format-id { font-weight: bold; color: #ff0000; }
+        .format-quality { font-size: 18px; margin: 5px 0; }
+        .format-ext { color: #aaa; font-size: 14px; }
+        .format-size { color: #28a745; font-weight: bold; }
+        .download-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .download-btn:hover { background: #218838; }
+        .loading { text-align: center; padding: 20px; color: #ff0000; }
+        .error { background: #dc3545; padding: 20px; border-radius: 10px; margin: 20px 0; }
+        .back-btn {
+            background: #555;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button class="back-btn" onclick="window.location.href='/'">← Kembali</button>
+        <h1>📺 YouTube Downloader</h1>
+        
+        <div class="video-info">
+            <h2 id="videoTitle">Loading video info...</h2>
+            <p id="videoUrl" style="font-size: 12px; color: #666;"></p>
+        </div>
+        
+        <div class="loading" id="loading">🔄 Mengambil daftar format dari YouTube...</div>
+        <div class="error" id="error" style="display: none;"></div>
+        
+        <div class="format-list" id="formatList" style="display: none;">
+            <h3>Pilih Kualitas:</h3>
+            <div id="formatContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        const data = JSON.parse(localStorage.getItem('downloadData'));
+        
+        if (!data) {
+            alert('❌ Error: Tidak ada data video. Kembali ke halaman utama.');
+            window.location.href = '/';
+        }
+        
+        document.getElementById('videoTitle').textContent = data.title;
+        document.getElementById('videoUrl').textContent = data.url;
+        
+        // Fetch formats
+        fetch(`http://localhost:8080/api/youtube/info?url=${encodeURIComponent(data.url)}`)
+            .then(async res => {
+                const text = await res.text();
+                try {
+                    return JSON.parse(text);
+                } catch(e) {
+                    throw new Error('Invalid JSON: ' + text.substring(0, 200));
+                }
+            })
+            .then(formats => {
+                document.getElementById('loading').style.display = 'none';
+                
+                if (formats.error) {
+                    showError(formats.error);
+                    return;
+                }
+                
+                if (formats.length === 0) {
+                    showError('⚠️ Tidak ada format yang tersedia. Pastikan URL valid.');
+                    return;
+                }
+                
+                displayFormats(formats);
+            })
+            .catch(err => {
+                document.getElementById('loading').style.display = 'none';
+                showError('❌ Gagal mengambil format: ' + err.message);
+            });
+        
+        function displayFormats(formats) {
+            const container = document.getElementById('formatContainer');
+            container.innerHTML = '';
+            
+            formats.forEach(fmt => {
+                const div = document.createElement('div');
+                div.className = 'format-item';
+                div.innerHTML = `
+                    <div class="format-info">
+                        <div class="format-quality">${fmt.quality}</div>
+                        <div class="format-ext">Format: ${fmt.ext} | ID: <span class="format-id">${fmt.format_id}</span></div>
+                        <div class="format-size">≈ ${fmt.size || 'Unknown'}</div>
+                    </div>
+                    <button class="download-btn" onclick="downloadVideo('${fmt.format_id}')">
+                        ⬇️ Download
+                    </button>
+                `;
+                container.appendChild(div);
+            });
+            
+            document.getElementById('formatList').style.display = 'block';
+        }
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+        
+        function downloadVideo(formatId) {
+            if (!confirm(`Download dengan format ID ${formatId}?`)) return;
+            
+            // Redirect ke download endpoint
+            const downloadUrl = `http://localhost:8080/api/download?url=${encodeURIComponent(data.url)}&format=${formatId}`;
+            
+            // Buat link dan klik otomatis
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = 'video.mp4';
+            a.click();
+            
+            alert('⬇️ Download dimulai! Cek folder download browsermu.');
+        }
+    </script>
+</body>
+</html>
