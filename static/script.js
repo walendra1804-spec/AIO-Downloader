@@ -4,14 +4,8 @@ const platformBadge = document.getElementById('platformBadge');
 const titleDisplay = document.getElementById('titleDisplay');
 const nextButton = document.getElementById('nextButton');
 const loadingDiv = document.getElementById('loading');
-const pasteHint = document.querySelector('.paste-hint');
 
 let detectedData = null;
-
-// Auto-hide paste hint
-urlInput.addEventListener('input', () => {
-    pasteHint.style.display = urlInput.value ? 'none' : 'block';
-});
 
 // Auto-detect on paste
 urlInput.addEventListener('paste', (e) => {
@@ -20,7 +14,7 @@ urlInput.addEventListener('paste', (e) => {
     }, 100);
 });
 
-// Auto-detect saat typing (setelah panjang cukup)
+// Auto-detect saat typing
 urlInput.addEventListener('input', () => {
     const url = urlInput.value.trim();
     if (url.length > 15) {
@@ -61,14 +55,13 @@ async function checkURL(url) {
 
 function displayResult(data) {
     platformBadge.textContent = data.platform.toUpperCase();
-    titleDisplay.textContent = data.title;
+    titleDisplay.textContent = data.title || 'Loading...';
     
     resultDiv.className = '';
     resultDiv.classList.add(data.platform);
     resultDiv.style.display = 'block';
     nextButton.style.display = 'block';
     
-    // Simpan ke localStorage untuk halaman berikutnya
     localStorage.setItem('downloadData', JSON.stringify(data));
 }
 
@@ -83,7 +76,6 @@ function showError(message) {
 // Next button handler
 nextButton.addEventListener('click', () => {
     if (detectedData) {
-        // Redirect ke halaman download sesuai platform
         window.location.href = `/${detectedData.platform}.html`;
     }
 });

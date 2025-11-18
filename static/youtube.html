@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Downloader - AIO</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0f0f0f; color: white; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        .back-btn {
+            background: #555;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        .video-info {
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .video-info h1 { color: #ff0000; margin-bottom: 10px; }
+        .video-info p { color: #aaa; margin: 5px 0; word-break: break-all; font-size: 14px; }
+        .loading { text-align: center; padding: 40px; color: #ff0000; font-size: 18px; }
+        .error {
+            background: #dc3545;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+        .format-list {
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        .format-list h2 { margin-bottom: 15px; color: #fff; }
+        .format-item {
+            background: #2a2a2a;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.3s;
+        }
+        .format-item:hover { background: #3a3a3a; }
+        .format-info { flex: 1; }
+        .format-quality { font-size: 18px; font-weight: bold; color: #ff0000; }
+        .format-ext { color: #aaa; font-size: 14px; }
+        .format-size { color: #28a745; font-weight: bold; }
+        .download-link {
+            background: #28a745;
+            color: white;
+            text-decoration: none;
+            padding: 10px 25px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .download-link:hover { background: #218838; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button class="back-btn" onclick="window.location.href='/'">← Kembali</button>
+        
+        <div class="loading" id="loading">🔄 Mengambil data dari YouTube...</div>
+        <div class="error" id="error" style="display: none;"></div>
+        
+        <div id="content" style="display: none;">
+            <div class="video-info">
+                <h1 id="videoTitle">Loading...</h1>
+                <p id="videoUrl" style="font-size: 12px;"></p>
+            </div>
+            
+            <div class="format-list">
+                <h2>⬇️ Pilih Kualitas Download:</h2>
+                <div id="formatContainer"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const data = JSON.parse(localStorage.getItem('downloadData'));
+        
+        if (!data) {
+            showError('❌ Error: Tidak ada data video. Kembali ke halaman utama.');
+            setTimeout(() => window.location.href = '/', 2000);
+        }
+        
+        document.getElementById('videoUrl').textContent = data.url;
+        
+        // Fetch metadata & formats
+        fetch(`http://localhost:8080/api/youtube/info?url=${encodeURIComponent(data.url)}`)
+            .then(async res => {
+                const text = await res.text();
+                console.log('Raw response:', text);
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}: ${text}`);
+                }
+                
+                return JSON.parse(text);
+            })
+            .then(response => {
+                if (response.error) {
+                    showError('❌ ' + response.error);
+                    return;
+                }
+                
+                // Tampilkan metadata
+                document.getElementById('videoTitle').textContent = response.title || 'Unknown Title';
+                
+                // Tampilkan format
+                displayFormats(response.formats || []);
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('content').style.display = 'block';
+            })
+            .catch(err => {
+                document.getElementById('loading').style.display = 'none';
+                showError('❌ Gagal: ' + err.message);
+            });
+        
+        function displayFormats(formats) {
+            const container = document.getElementById('formatContainer');
+            
+            if (formats.length === 0) {
+                container.innerHTML = '<p style="color: #ff0000;">⚠️ Tidak ada format tersedia</p>';
+                return;
+            }
+            
+            formats.forEach(fmt => {
+                const div = document.createElement('div');
+                div.className = 'format-item';
+                
+                // Build download URL (no progress bar, direct download)
+                const downloadUrl = `http://localhost:8080/api/download?url=${encodeURIComponent(data.url)}&format=${fmt.format_id}`;
+                
+                div.innerHTML = `
+                    <div class="format-info">
+                        <div class="format-quality">${fmt.quality}</div>
+                        <div class="format-ext">Format: ${fmt.ext} | ID: ${fmt.format_id}</div>
+                        <div class="format-size">≈ ${fmt.size || 'Unknown'}</div>
+                    </div>
+                    <a href="${downloadUrl}" class="download-link" target="_blank" download>
+                        ⬇️ Download
+                    </a>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        function showError(message) {
+            document.getElementById('loading').style.display = 'none';
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
